@@ -115,7 +115,7 @@ const svg = (tag, at, text) => { const e = document.createElementNS('http://www.
 let hits = [];
 function draw() {
   const box = $('chart'), W = box.clientWidth; if (!R || !W) return;
-  const H = 250, L = 30, top = 26, base = 176, iw = W - L - 4;
+  const H = 250, L = 38, top = 26, base = 176, iw = W - L - 4;
   const step = [5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600].find(s => R.duration / s <= Math.min(32, iw / 11)) ?? 3600;
   // 時刻が分かっているときは、棒の区切りを「2:00〜2:30」のようにきりのよい時刻に合わせる
   const zero = R.start != null ? ((new Date(R.start).getHours() * 60 + new Date(R.start).getMinutes()) * 60 + new Date(R.start).getSeconds()) % step : 0;
