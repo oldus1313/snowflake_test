@@ -1,0 +1,6 @@
+{
+  "name": "cough-detector",
+  "private": true,
+  "type": "module",
+  "scripts": { "setup": "./setup.sh", "test": "node --test" }
+}
