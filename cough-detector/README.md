@@ -9,7 +9,7 @@ iPhoneのボイスメモで録ったひと晩の録音から、咳とくしゃ�
 2. 録音を開き、共有メニューから「“ファイル”に保存」を選ぶ
 3. アプリで「録音ファイルを選ぶ」を押して、保存した録音を選ぶ
 
-分かること: 合計の回数、1時間あたりの回数、時間帯のグラフ、咳1つずつの音と波形、咳だけをつないだ音声ファイル。
+分かること: 合計の回数、1時間あたりの回数、時間帯のグラフ、咳1つずつの音と波形、咳だけをつないだ音声ファイル（mp3）。
 自信のない音は「要確認」に入り、回数には含めません。聞いてから「数える」「違う」で直せます。
 
 ## 動かす
@@ -50,6 +50,7 @@ npm test
 
 - YAMNet、MediaPipe Tasks Audio 0.10.35 (Apache-2.0)。1.x は利用統計をGoogleに送るので、この版に固定しています
 - モデルは `tools-pack.py` でJSONに変換して読み込みます（`.tflite` を配信しないサーバーがあるため）。計算の中身は変えておらず、同じ音に対する出力は元のモデルと一致しました
+- [lamejs](https://github.com/shijinyu/lamejs) 1.2.7 (LGPL-3.0、[LAME](https://lame.sourceforge.net) を元にしたもの)。変更せず別ファイルのまま使っています
 - `sample.mp3` はFreesoundのCC0音源から作りました: 123896 (Sempoo), 142604 (loisgwenllian), 155650 (poorenglishjuggler), 54505 (sagetyrtle), 87412 (bowlingballout), 125418 (jyoung20), 146873 (tgfcoder), 204604 (pikachu09), 95567 (Kuroseishin)
 
 医療機器ではありません。診断には使えません。

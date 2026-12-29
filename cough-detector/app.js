@@ -220,37 +220,54 @@ function jump(b) {
 // ---------- 再生と保存 ----------
 // 音量は1つずつ聞きやすい大きさにそろえる
 const level = b => { const m = b.pcm.reduce((a, v) => Math.max(a, Math.abs(v)), 1); return Math.min(40, 24000 / m); };
-function wav(list, gap = 0) {
-  const n = list.reduce((a, b) => a + b.pcm.length + gap, 0), v = new DataView(new ArrayBuffer(44 + n * 2));
-  const put = (p, s) => [...s].forEach((c, i) => v.setUint8(p + i, c.charCodeAt(0)));
-  put(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, 'data'); v.setUint32(40, n * 2, true);
-  let p = 44; for (const b of list) { const g = level(b); for (const s of b.pcm) { v.setInt16(p, s * g, true); p += 2; } p += gap * 2; }
-  return new Blob([v], { type: 'audio/wav' });
+function join(list, gap = 0) {
+  const out = new Int16Array(list.reduce((a, b) => a + b.pcm.length + gap, 0));
+  let p = 0; for (const b of list) { const g = level(b); for (const s of b.pcm) out[p++] = s * g; p += gap; }
+  return out;
 }
+function wav(pcm) {
+  const h = new DataView(new ArrayBuffer(44)), n = pcm.length * 2, put = (p, s) => [...s].forEach((c, i) => h.setUint8(p + i, c.charCodeAt(0)));
+  put(0, 'RIFF'); h.setUint32(4, 36 + n, true); put(8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+  h.setUint32(24, SR, true); h.setUint32(28, SR * 2, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); put(36, 'data'); h.setUint32(40, n, true);
+  return new Blob([h, pcm], { type: 'audio/wav' });
+}
+const mp3 = pcm => new Promise((ok, no) => {
+  const w = new Worker(new URL('mp3.js', import.meta.url), { type: 'module' });
+  w.onmessage = e => { w.terminate(); ok(e.data); };
+  w.onerror = () => { w.terminate(); no(new Error('mp3に変換できませんでした')); };
+  w.postMessage({ pcm, rate: SR }, [pcm.buffer]);
+});
 let now = null, queue = [], url = null;
 function mark(b, on) { if (!b?.li) return; b.li.classList.toggle('now', on); b.li.querySelector('.play path')?.setAttribute('d', on ? STOP : PLAY); }
 function stopPlay() { queue = []; $('player').pause(); mark(now, false); now = null; $('playAll').textContent = '続けて聞く'; }
 function playOne(b) {
   mark(now, false); now = b;
   if (url) URL.revokeObjectURL(url);
-  const a = $('player'); a.src = url = URL.createObjectURL(wav([b]));
+  const a = $('player'); a.src = url = URL.createObjectURL(wav(join([b])));
   if (b.li?.isConnected) { mark(b, true); if (queue.length) b.li.scrollIntoView({ block: 'nearest' }); }
   a.play().catch(e => { if (e.name !== 'AbortError') { stopPlay(); $('status').textContent = '再生できませんでした。もう一度押してください。'; } });
 }
 $('player').onended = () => { const b = queue.shift(); if (b) playOne(b); else stopPlay(); };
 $('playAll').onclick = () => { if (now) return stopPlay(); queue = pick(tab).slice(); $('playAll').textContent = '止める'; playOne(queue.shift()); };
 $('save').onclick = async () => {
-  const data = wav(pick(tab), SR * 0.5), d = R.start != null ? new Date(R.start) : new Date();
-  const filename = `咳の音_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.wav`;
+  const d = R.start != null ? new Date(R.start) : new Date(), say = t => { $('status').textContent = t; };
+  const filename = `咳の音_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.mp3`;
+  $('save').disabled = true; say('保存する音を用意しています…');
   try {
-    if (window.claude?.use) {
+    const data = await mp3(join(pick(tab), SR * 0.5));
+    if (window.claude?.use) {               // claude.aiの中では、保存は用意された機能を通す
       const dl = await window.claude.use('downloads');
-      if (!dl) throw new Error('この画面では保存できません');
-      await dl.save({ filename, data });
-    } else { const a = el('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-    $('status').textContent = '保存の画面を開きました。';
-  } catch (e) { $('status').textContent = `保存できませんでした。${e?.message || ''}`; }
+      if (!dl) throw { code: 'unavailable' };
+      say('確認の画面が出たら、保存を選んでください。');
+      await dl.save({ filename, data }); say('保存しました。');
+    } else {
+      const a = el('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      say('保存の画面を開きました。');
+    }
+  } catch (e) {
+    say(e?.code === 'declined' ? '保存を取りやめました。' : e?.code === 'rate_limited' ? '少し待ってから、もう一度押してください。'
+      : e?.code ? 'この画面からは保存できません。ブラウザで開いて試してください。' : `保存できませんでした。${e?.message || ''}`);
+  } finally { $('save').disabled = false; }
 };
 
 // ---------- 最後の結果を端末に残す ----------
